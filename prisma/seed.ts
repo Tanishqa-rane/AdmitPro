@@ -1,10 +1,23 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 import { hash } from "bcryptjs";
 import { addDays } from "date-fns";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
-const prisma = new PrismaClient({ adapter });
+function createPrisma() {
+  const url = new URL(process.env.DATABASE_URL!);
+  const pool = new Pool({
+    host: url.hostname,
+    port: Number(url.port),
+    database: url.pathname.replace(/^\//, ""),
+    user: url.username,
+    password: url.password,
+  });
+  const adapter = new PrismaPg(pool);
+  return new PrismaClient({ adapter });
+}
+
+const prisma = createPrisma();
 
 async function main() {
   console.log("Seeding database...");
@@ -96,6 +109,43 @@ async function main() {
     });
 
     console.log(`Student created: ${student.name} (${statuses[statusIdx]})`);
+  }
+
+  // Seed FAQs
+  const faqs = [
+    {
+      question: "What are the admission fees?",
+      answer: "Admission fees include a one-time application fee of INR 500 and annual tuition fees that vary by course. See the tuition fees FAQ for details.",
+    },
+    {
+      question: "How much are the tuition fees for each course?",
+      answer: "Tuition fees vary by course: Computer Science and Engineering programs are INR 1,20,000 per year; Business Administration is INR 80,000 per year; Arts & Humanities programs are INR 60,000 per year; and Medicine is INR 2,50,000 per year.",
+    },
+    {
+      question: "Is there a hostel or accommodation fee?",
+      answer: "Hostel accommodation is available at INR 60,000 per year (including mess charges). Limited seats are allotted on a first-come-first-served basis.",
+    },
+    {
+      question: "Are there any scholarships available?",
+      answer: "Yes. Merit-based scholarships cover up to 50% of tuition for students scoring above 90% in 10+2. Need-based scholarships are also available; please contact the admission office for details.",
+    },
+    {
+      question: "How can I pay the fees?",
+      answer: "Fees can be paid via bank transfer, demand draft, or online payment through the student portal. Instalment options are available on request.",
+    },
+  ];
+
+  await prisma.aiFaq.deleteMany({});
+  for (const faq of faqs) {
+    await prisma.aiFaq.create({
+      data: {
+        question: faq.question,
+        answer: faq.answer,
+        published: true,
+        sortOrder: 0,
+      },
+    });
+    console.log(`FAQ added: ${faq.question}`);
   }
 
   console.log("\nSeed completed!");

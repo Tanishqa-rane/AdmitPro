@@ -1,6 +1,6 @@
 import { Document } from "@langchain/core/documents";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_RETRIEVAL_K } from "./constants";
+import { DEFAULT_RETRIEVAL_K, MIN_RELEVANCE_SCORE } from "./constants";
 
 type ScoredItem = {
   sourceType: "FAQ" | "DOCUMENT";
@@ -11,14 +11,26 @@ type ScoredItem = {
   score: number;
 };
 
+const STOP_WORDS = new Set([
+  "what", "which", "where", "when", "why", "how", "who", "whom",
+  "is", "are", "was", "were", "be", "been", "being",
+  "do", "does", "did", "will", "would", "can", "could",
+  "the", "a", "an", "in", "on", "at", "to", "for", "of",
+  "by", "with", "from", "as", "and", "or", "but", "not",
+  "this", "that", "these", "those", "it", "its", "we", "our",
+  "you", "your", "they", "their", "he", "she", "his", "her",
+  "i", "me", "my", "am", "has", "have", "had", "about",
+]);
+
 function scoreWords(text: string, queryWords: string[]): number {
-  if (!queryWords.length) return 0;
+  const significant = queryWords.filter((w) => !STOP_WORDS.has(w));
+  if (!significant.length) return 0;
   const lower = text.toLowerCase();
   let hits = 0;
-  for (const word of queryWords) {
+  for (const word of significant) {
     if (lower.includes(word)) hits += 1;
   }
-  return hits / queryWords.length;
+  return hits / significant.length;
 }
 
 export async function retrieveTopChunks(query: string, k = DEFAULT_RETRIEVAL_K): Promise<{
@@ -48,7 +60,7 @@ export async function retrieveTopChunks(query: string, k = DEFAULT_RETRIEVAL_K):
         queryLower.includes(qLower);
       const wordScore = scoreWords(qLower, queryWords);
       const score = isExact ? 1 : wordScore;
-      if (score >= 0.3) {
+      if (score >= MIN_RELEVANCE_SCORE) {
         results.push({
           sourceType: "FAQ",
           sourceId: faq.id,
@@ -74,7 +86,7 @@ export async function retrieveTopChunks(query: string, k = DEFAULT_RETRIEVAL_K):
       const titleScore = scoreWords(doc.title.toLowerCase(), queryWords);
       const contentScore = scoreWords(doc.content.toLowerCase(), queryWords);
       const score = Math.max(titleScore, contentScore * 0.8);
-      if (score >= 0.3) {
+      if (score >= MIN_RELEVANCE_SCORE) {
         const snippet =
           doc.content.length > 300
             ? doc.content.slice(0, 300) + "..."

@@ -10,6 +10,6 @@ export const BLOCKED_QUERY_PATTERNS = [
 
 export const MAX_HISTORY_MESSAGES = 12;
 export const DEFAULT_RETRIEVAL_K = 3;
-export const MIN_RELEVANCE_SCORE = 0.4;
+export const MIN_RELEVANCE_SCORE = 0.5;
 export const CHUNK_SIZE = 500;
 export const CHUNK_OVERLAP = 100;

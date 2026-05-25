@@ -122,28 +122,23 @@ export async function POST(request: NextRequest) {
 
     console.log("[CHAT] best match:", { title: meta.title, score, type: sourceType });
 
-    if (sourceType === "FAQ") {
-      // Extract answer after "A: " — this is already concise
-      const aMatch = top.pageContent.match(/^A:\s*(.*?)$/m);
-      if (aMatch) {
-        answer = aMatch[1].trim();
-      } else {
-        // Fallback: remove "Q:" prefix, keep only answer-like content
-        const withoutQ = top.pageContent.replace(/^Q:\s*.*?\nA:\s*/m, "").trim();
-        answer = withoutQ || top.pageContent;
-      }
-    } else if (sourceType === "DOCUMENT") {
-      if (score >= 0.5) {
-        // Extract the most relevant sentence from the document content
+    if (score >= 0.6) {
+      if (sourceType === "FAQ") {
+        const aMatch = top.pageContent.match(/^A:\s*(.*?)$/m);
+        if (aMatch) {
+          answer = aMatch[1].trim();
+        } else {
+          const withoutQ = top.pageContent.replace(/^Q:\s*.*?\nA:\s*/m, "").trim();
+          answer = withoutQ || top.pageContent;
+        }
+      } else if (sourceType === "DOCUMENT") {
         const relevant = extractSentence(top.pageContent, queryWords);
         answer = cleanAnswer(relevant);
       }
     }
 
-    // Final cleanup
     answer = cleanAnswer(answer);
 
-    // If cleanup emptied the answer, fall back
     if (!answer || answer.length < 5) {
       answer = AI_FALLBACK_MESSAGE;
     }
