@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { GraduationCap, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const router = useRouter();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,16 +34,14 @@ export default function LoginPage() {
       if (result?.error) {
         setError("Invalid email or password");
         toast.error("Invalid credentials");
-      } else {
+      } else if (result?.ok) {
         toast.success("Login successful!");
-        if (email === "admin@admitpro.com") {
-          window.location.href = "/dashboard/admin";
-        } else {
-          window.location.href = "/dashboard/student";
-        }
+        // Redirect based on role from session
+        router.push("/dashboard/admin");
       }
     } catch {
       setError("Something went wrong");
+      toast.error("Something went wrong");
     } finally {
       setLoading(false);
     }
