@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String
+  email         String          @unique
+  password      String
+  role          Role            @default(STUDENT)
+  image         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  admissionForm AdmissionForm?
+  accounts      Account[]
+  sessions      Session[]
+  aiConversations AiConversation[]
+}
+
+model AdmissionForm {
+  id                String            @id @default(cuid())
+  userId            String            @unique
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Personal Information
+  fullName          String
+  dateOfBirth       DateTime
+  gender            String
+  email             String
+  phoneNumber       String
+  address           String
+
+  // Academic Details
+  schoolCollegeName String
+  percentageCGPA    String
+  courseApplyingFor String
+  passingYear       Int
+
+  // Parent/Guardian Details
+  parentName        String
+  parentRelation    String
+  parentPhone       String
+  parentEmail       String?
+
+  // Declaration
+  declaration       Boolean
+
+  // Application Status
+  status            ApplicationStatus @default(PENDING)
+  adminRemarks      String?
+
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  documents         UploadedDocument[]
+}
+
+model UploadedDocument {
+  id              String        @id @default(cuid())
+  admissionFormId String
+  admissionForm   AdmissionForm @relation(fields: [admissionFormId], references: [id], onDelete: Cascade)
+  name            String
+  url             String
+  type            String
+  size            Int
+  createdAt       DateTime      @default(now())
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires      DateTime
+}
+
+// --- AI Admission Assistant (RAG) ---
+
+enum AiKnowledgeCategory {
+  GUIDELINE
+  ELIGIBILITY
+  FEES
+  DATES
+  HOSTEL
+  PLACEMENT
+  COURSE
+  GENERAL
+}
+
+/// Curated FAQs (admin-managed). Content is embedded into AiEmbeddingChunk for RAG.
+model AiFaq {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String   @db.Text
+  sortOrder Int      @default(0)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Long-form knowledge: guidelines, fees, dates, etc.
+model AiKnowledgeDocument {
+  id        String              @id @default(cuid())
+  category  AiKnowledgeCategory @default(GENERAL)
+  title     String
+  content   String              @db.Text
+  fileName  String?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+}
+
+/// Vector-ready chunks (embedding stored as JSON array for portability; use pgvector in prod at scale).
+model AiEmbeddingChunk {
+  id         String   @id @default(cuid())
+  content    String   @db.Text
+  /// OpenAI text-embedding-3-small: 1536 floats
+  embedding  Json
+  sourceType String
+  sourceId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([sourceType, sourceId])
+}
+
+model AiConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages  AiChatMessage[]
+
+  @@index([userId])
+}
+
+model AiChatMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String         @db.Text
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId])
+}
