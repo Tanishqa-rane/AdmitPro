@@ -5,6 +5,7 @@ import { prisma } from "./prisma";
 import { User } from "@prisma/client";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
   providers: [
     Credentials({
       credentials: {
